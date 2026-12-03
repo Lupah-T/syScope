@@ -217,20 +217,37 @@ void run_interactive_dashboard(Config& config,DataAggregator& aggregator,Process
         }
 
         mvhline(rows-2,0,'-',cols);
-        mvprint_fit(rows-1,1,cols-2,"[1]CPU [2]MEM [3]PROC [4]DISK/NET  [m]MEM  [c]CPU  [p]PID  [r]F5 Refresh  [?]Help  [q]Quit");
+        std::string footer="SORT:"+config.process_sort+"  [1]CPU [2]MEM [3]PROC [4]DISK/NET  [m]MEM [c]CPU [p]PID  [r]F5 Refresh  [?]Help [q]Quit";
+        mvprint_fit(rows-1,1,cols-2,footer);
         refresh();
 
         int ch=getch();
-        if (ch=='q'||ch==27) break;
-        if (ch=='r'||ch==KEY_F(5)) snapshot=collect_snapshot(config,aggregator,processes);
+        if (ch=='q'||ch=='Q'||ch==27) break;
+        if (ch=='r'||ch=='R'||ch==KEY_F(5)) {
+            snapshot=collect_snapshot(config,aggregator,processes);
+            selected=0;
+            scroll=0;
+        }
         else if (ch=='1') view=1;
         else if (ch=='2') view=2;
         else if (ch=='3') view=3;
         else if (ch=='4') view=4;
         else if (ch=='0') view=0;
-        else if (ch=='m') config.process_sort="memory";
-        else if (ch=='c') config.process_sort="cpu";
-        else if (ch=='p') config.process_sort="pid";
+        else if (ch=='m'||ch=='M') {
+            config.process_sort="memory";
+            snapshot=collect_snapshot(config,aggregator,processes);
+            selected=0; scroll=0;
+        }
+        else if (ch=='c'||ch=='C') {
+            config.process_sort="cpu";
+            snapshot=collect_snapshot(config,aggregator,processes);
+            selected=0; scroll=0;
+        }
+        else if (ch=='p'||ch=='P') {
+            config.process_sort="pid";
+            snapshot=collect_snapshot(config,aggregator,processes);
+            selected=0; scroll=0;
+        }
         else if (ch=='?'||ch=='h') {
             int h=12,w=std::min(cols-4,72),y=std::max(1,(rows-h)/2),x=std::max(1,(cols-w)/2);
             WINDOW* help=newwin(h,w,y,x); box(help,0,0); mvwprintw(help,1,2,"UNCL3_N3RD / SYSSCOPE Help");

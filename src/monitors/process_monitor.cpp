@@ -57,33 +57,55 @@ std::optional<ProcessInfo> ProcessMonitor::parse_stat_and_status(int pid, std::i
     return p;
 }
 
-std::vector<ProcessInfo> read_processes(const std::string& proc, ProcessMonitor::SortBy sort,
-                                         std::size_t limit) {
+std::optional<std::vector<ProcessInfo>> ProcessMonitor::sample(SortBy sort,std::size_t limit,
+                                                               const std::string& proc) {
     std::vector<ProcessInfo> result;
-    DIR* dir=opendir(proc.c_str()); if (!dir) return result;
+    DIR* dir=opendir(proc.c_str());
+    if (!dir) return result;
+
+    const auto now=std::chrono::steady_clock::now();
+    const double elapsed=previous_time_.time_since_epoch().count()==0
+        ? 0.0
+        : std::chrono::duration<double>(now-previous_time_).count();
+    const long ticks_per_second=std::max(1L,sysconf(_SC_CLK_TCK));
+
     while (dirent* entry=readdir(dir)) {
-        char* end=nullptr; int pid=std::strtol(entry->d_name,&end,10);
+        char* end=nullptr;
+        const int pid=std::strtol(entry->d_name,&end,10);
         if (end==entry->d_name||*end!='\0'||pid<=0) continue;
+
         std::ifstream stat(proc+"/"+entry->d_name+"/stat");
         std::ifstream status(proc+"/"+entry->d_name+"/status");
         std::ifstream comm(proc+"/"+entry->d_name+"/comm");
         if (!status||!comm) continue;
-        auto p=ProcessMonitor::parse_stat_and_status(pid,stat,status,comm);
-        if (p) result.push_back(*p);
+
+        auto p=parse_stat_and_status(pid,stat,status,comm);
+        if (!p) continue;
+
+        const std::uint64_t absolute_ticks=static_cast<std::uint64_t>(p->cpu_percent);
+        const auto previous=previous_ticks_.find(pid);
+        if (elapsed>0.0&&previous!=previous_ticks_.end()&&absolute_ticks>=previous->second) {
+            p->cpu_percent=100.0*static_cast<double>(absolute_ticks-previous->second)
+                           /(static_cast<double>(ticks_per_second)*elapsed);
+        } else {
+            p->cpu_percent=0.0;
+        }
+        previous_ticks_[pid]=absolute_ticks;
+        result.push_back(*p);
     }
     closedir(dir);
-    if (sort==ProcessMonitor::SortBy::Memory)
+
+    previous_time_=now;
+
+    if (sort==SortBy::Memory)
         std::sort(result.begin(),result.end(),[](const ProcessInfo&a,const ProcessInfo&b){return a.rss_kib>b.rss_kib;});
-    else if (sort==ProcessMonitor::SortBy::Cpu)
+    else if (sort==SortBy::Cpu)
         std::sort(result.begin(),result.end(),[](const ProcessInfo&a,const ProcessInfo&b){return a.cpu_percent>b.cpu_percent;});
-    else std::sort(result.begin(),result.end(),[](const ProcessInfo&a,const ProcessInfo&b){return a.pid<b.pid;});
+    else
+        std::sort(result.begin(),result.end(),[](const ProcessInfo&a,const ProcessInfo&b){return a.pid<b.pid;});
+
     if (result.size()>limit) result.resize(limit);
     return result;
-}
-
-std::optional<std::vector<ProcessInfo>> ProcessMonitor::sample(SortBy sort,std::size_t limit,
-                                                               const std::string& proc) {
-    return read_processes(proc,sort,limit);
 }
 
 } // namespace sysscope
