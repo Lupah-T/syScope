@@ -1,4 +1,4 @@
-# SysScope
+# SysScope — UNCL3_N3RD
 
 SysScope is a lightweight, root-free Linux system monitoring dashboard implemented in C++20. It reads native Linux interfaces and reports CPU, memory, processes, disk, network and system information.
 
@@ -29,3 +29,23 @@ Press Ctrl+C to stop live mode.
 - Process RSS is read from `/proc/<pid>/status`; disappearing processes are skipped without aborting collection.
 
 See `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md`.
+
+## Dependencies
+
+Ubuntu 24.04:
+
+```bash
+sudo apt install libncurses-dev pkg-config cmake g++
+```
+
+## Controls
+
+- `q` or `Esc`: quit
+- `1`–`4`: CPU, memory, processes, disk/network views
+- `0`: overview
+- Arrow keys: move through process rows
+- `m`, `c`, `p`: sort processes by memory, CPU, or PID
+- `r` or `F5`: refresh
+- `?` or `h`: help
+
+CPU process percentages use successive `/proc/<pid>/stat` user+system tick samples. The first sample establishes a baseline.

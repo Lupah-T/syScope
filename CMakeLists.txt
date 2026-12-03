@@ -21,6 +21,10 @@ add_library(sysscope
 )
 target_include_directories(sysscope PUBLIC include)
 
+find_package(Curses REQUIRED)
+target_include_directories(sysscope PRIVATE ${CURSES_INCLUDE_DIR})
+target_link_libraries(sysscope PRIVATE ${CURSES_LIBRARIES})
+
 add_executable(sysscope_app src/main.cpp)
 target_link_libraries(sysscope_app PRIVATE sysscope)
 set_target_properties(sysscope_app PROPERTIES OUTPUT_NAME sysscope)

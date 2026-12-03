@@ -15,6 +15,10 @@ Each monitor has the same responsibility pattern: read a Linux interface, parse 
 - `NetworkMonitor`: parses `/proc/net/dev` and compares cumulative receive/transmit counters.
 - `SystemInfoMonitor`: uses `gethostname`, `uname`, `sysinfo`, and `/proc/loadavg`.
 - `DataAggregator`: owns monitor instances and creates a complete snapshot.
-- `Dashboard`: only formats and prints data.
+- `Dashboard`: owns ncurses rendering and keyboard interaction only; it consumes `Snapshot` values and never recomputes monitor data.
+
+## Terminal UI
+
+The ncurses session initializes terminal modes, color pairs, keyboard handling and window restoration. Views are numbered 1 through 4, with an overview as view zero. Process CPU percentages are sampled from successive process tick counts and wall-clock elapsed time in `ProcessMonitor`; first samples are zero until a baseline exists.
 
 Parsing and calculations are separated from filesystem access where practical, allowing tests to use streams and synthetic counters.

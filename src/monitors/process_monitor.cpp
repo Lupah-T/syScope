@@ -1,9 +1,12 @@
 #include "sysscope/monitors.hpp"
 #include <algorithm>
+#include <charconv>
+#include <chrono>
 #include <cstdlib>
 #include <dirent.h>
 #include <fstream>
 #include <sstream>
+#include <unistd.h>
 
 namespace sysscope {
 
@@ -12,29 +15,44 @@ std::optional<ProcessInfo> ProcessMonitor::parse_stat_and_status(int pid, std::i
                                                                   std::istream& comm) {
     std::string comm_name; std::getline(comm,comm_name);
     std::string line; std::getline(stat,line);
-    if (line.empty()) {
-        std::string key,value; std::string name;
-        std::getline(status,name);
-        // Name is handled below; malformed stat is not fatal.
-        (void)name;
-    }
+
     ProcessInfo p; p.pid=pid; p.name=comm_name;
-    if (comm_name.empty()) {
-        std::string key,val; while (std::getline(status,line)) {
-            std::istringstream row(line); if (row>>key>>val) if (key=="Name:") p.name=val;
+    if (!line.empty()) {
+        auto close=line.rfind(')');
+        if (close!=std::string::npos) {
+            std::istringstream fields(line.substr(close+2));
+            std::string state;
+            if (fields>>state) p.state=state.empty()?'?':state[0];
+            std::vector<std::string> rest;
+            std::string field;
+            while (fields>>field) rest.push_back(field);
+            // /proc/<pid>/stat fields 14 and 15 follow the comm and state fields.
+            if (rest.size()>=13) {
+                std::uint64_t utime=0,stime=0;
+                std::from_chars(rest[11].data(),rest[11].data()+rest[11].size(),utime);
+                std::from_chars(rest[12].data(),rest[12].data()+rest[12].size(),stime);
+                p.cpu_percent=static_cast<double>(utime+stime);
+            }
         }
     }
-    // Parse state and RSS from status, which is simpler and remains accurate for ordinary users.
+
     status.clear(); status.seekg(0);
     std::string key,val;
     std::uint64_t kib=0;
     while (std::getline(status,line)) {
         std::istringstream row(line); row>>key;
-        if (key=="State:" ) row>>val;
+        if (key=="State:") row>>val;
         else if (key=="VmRSS:") row>>kib;
     }
     if (!val.empty()) p.state=val[0];
     p.rss_kib=kib;
+
+    if (p.name.empty()) {
+        status.clear(); status.seekg(0);
+        while (std::getline(status,line)) {
+            std::istringstream row(line); if (row>>key>>val) if (key=="Name:") p.name=val;
+        }
+    }
     if (p.name.empty()) p.name="[unknown]";
     return p;
 }
@@ -56,6 +74,8 @@ std::vector<ProcessInfo> read_processes(const std::string& proc, ProcessMonitor:
     closedir(dir);
     if (sort==ProcessMonitor::SortBy::Memory)
         std::sort(result.begin(),result.end(),[](const ProcessInfo&a,const ProcessInfo&b){return a.rss_kib>b.rss_kib;});
+    else if (sort==ProcessMonitor::SortBy::Cpu)
+        std::sort(result.begin(),result.end(),[](const ProcessInfo&a,const ProcessInfo&b){return a.cpu_percent>b.cpu_percent;});
     else std::sort(result.begin(),result.end(),[](const ProcessInfo&a,const ProcessInfo&b){return a.pid<b.pid;});
     if (result.size()>limit) result.resize(limit);
     return result;

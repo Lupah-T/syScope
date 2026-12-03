@@ -35,6 +35,7 @@ struct ProcessInfo {
     std::string name;
     char state{'?'};
     std::uint64_t rss_kib{0};
+    double cpu_percent{0.0};
 };
 
 struct DiskSnapshot {

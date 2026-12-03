@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -24,13 +25,16 @@ public:
 
 class ProcessMonitor {
 public:
-    enum class SortBy {Memory, Pid};
+    enum class SortBy {Memory, Pid, Cpu};
     std::optional<std::vector<ProcessInfo>> sample(SortBy sort=SortBy::Memory,
                                                    std::size_t limit=20,
                                                    const std::string& proc="/proc");
     static std::optional<ProcessInfo> parse_stat_and_status(int pid, std::istream& stat,
                                                              std::istream& status,
                                                              std::istream& comm);
+private:
+    std::unordered_map<int,std::uint64_t> previous_ticks_{};
+    std::chrono::steady_clock::time_point previous_time_{};
 };
 
 class DiskMonitor {

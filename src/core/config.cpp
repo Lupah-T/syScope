@@ -24,7 +24,7 @@ Config ConfigParser::parse(int argc, char** argv) {
         } else if (arg=="--sort") {
             if (++i>=argc) throw std::invalid_argument("--sort requires memory or pid");
             c.process_sort=argv[i];
-            if (c.process_sort!="memory"&&c.process_sort!="pid") throw std::invalid_argument("sort must be memory or pid");
+            if (c.process_sort!="memory"&&c.process_sort!="pid"&&c.process_sort!="cpu") throw std::invalid_argument("sort must be cpu, memory or pid");
         } else if (arg=="--disk") {
             if (++i>=argc) throw std::invalid_argument("--disk requires a path");
             c.disk_paths={argv[i]};
@@ -38,7 +38,7 @@ void ConfigParser::print_help(const char* program) {
               << "  -s, --snapshot       Print one sample and exit\n"
               << "  -i, --interval MS    Refresh interval (minimum 100 ms)\n"
               << "  -n, --processes N    Number of processes (0-200)\n"
-              << "      --sort TYPE      memory or pid\n"
+              << "      --sort TYPE      Sort processes by cpu, memory, or pid\n"
               << "      --disk PATH      Filesystem to inspect\n";
 }
 
